@@ -40,7 +40,7 @@ def to_key(uri):
 	return path.replace("\\", "/").lower()
 
 
-def run_cli(*args, cwd=None, timeout=120):
+def run_cli(*args, cwd=None, timeout=120, env=None):
 	return subprocess.run(
 		[str(find_binary()), *args],
 		cwd=cwd,
@@ -48,6 +48,7 @@ def run_cli(*args, cwd=None, timeout=120):
 		text=True,
 		encoding="utf-8",
 		timeout=timeout,
+		env=env,
 	)
 
 

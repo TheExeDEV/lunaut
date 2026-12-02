@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Alias paths in `.luaurc` expand `~`, `$HOME` and `${HOME}` and resolve symlinks, so projects set up by `lute setup --with-luaurc` resolve `@aliases` like they do in `luau-lsp`
+
 ## [0.2.6] - 2026-12-05
 
 ### Changed
