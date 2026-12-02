@@ -439,8 +439,10 @@ std::optional<std::filesystem::path> fileresolver::get_require_target(const std:
 				return std::nullopt;
 			}
 
-			std::filesystem::path value(found->value);
-			base = value.is_absolute() ? value : std::filesystem::path(std::string(found->configLocation)) / value;
+			std::filesystem::path value = stdx::expand_path(found->value);
+			std::filesystem::path resolved =
+				value.is_absolute() ? value : std::filesystem::path(std::string(found->configLocation)) / value;
+			base = stdx::canonicalize_path(resolved);
 		}
 	}
 	else
