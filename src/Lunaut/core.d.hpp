@@ -448,6 +448,9 @@ std::string to_lower(std::string value);
 std::string trim(std::string_view value);
 std::vector<std::string> split(std::string_view value, char separator);
 
+std::filesystem::path expand_path(std::string_view value);
+std::filesystem::path canonicalize_path(const std::filesystem::path& path);
+
 bool has_wildcard(std::string_view pattern);
 bool glob_match(std::string_view pattern, std::string_view path);
 std::vector<std::filesystem::path> find_files(
