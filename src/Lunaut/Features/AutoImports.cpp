@@ -396,14 +396,15 @@ std::string make_instance_path(const std::string& virtual_path)
 
 std::optional<std::string> get_alias_path(const Luau::Config& config, const std::string& target_path, enumitem_alias_path choice)
 {
-	std::string normalized = uri::normalize_path(target_path);
+	std::string normalized = uri::normalize_path(stdx::canonicalize_path(std::filesystem::path(target_path)).generic_string());
 	std::optional<std::string> chosen;
 
 	for (const auto& [alias, info] : config.aliases)
 	{
-		std::filesystem::path location(info.value);
-		std::string alias_root = uri::normalize_path(
-			(location.is_absolute() ? location : std::filesystem::path(std::string(info.configLocation)) / location).generic_string());
+		std::filesystem::path location = stdx::expand_path(info.value);
+		std::filesystem::path resolved =
+			location.is_absolute() ? location : std::filesystem::path(std::string(info.configLocation)) / location;
+		std::string alias_root = uri::normalize_path(stdx::canonicalize_path(resolved).generic_string());
 
 		if (normalized != alias_root && !stdx::starts_with(normalized, alias_root + "/"))
 		{
