@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Sync to upstream Luau 0.750
+
 ## [0.2.6] - 2026-12-05
 
 ### Changed
