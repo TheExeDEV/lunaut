@@ -1,6 +1,10 @@
+import json
+import os
+import pathlib
+import tempfile
 import unittest
 
-from lsp_client import FIXTURES, LspClient, position_of
+from lsp_client import FIXTURES, LspClient, position_of, run_cli, to_key
 
 
 class ConfigTests(unittest.TestCase):
@@ -45,6 +49,68 @@ class ConfigTests(unittest.TestCase):
 			files = client.at("textDocument/completion", uri, 1, len('local b = require("./lib/'))["items"]
 			edits = {item["textEdit"]["newText"] for item in files if "textEdit" in item}
 			self.assertIn("./lib/math2", edits)
+		finally:
+			client.close()
+
+
+class HomeAliasTests(unittest.TestCase):
+	def setUp(self):
+		self.tools = tempfile.TemporaryDirectory()
+		self.base = pathlib.Path(self.tools.name)
+		self.home = self.base / "home"
+		self.project = self.base / "project"
+		self.home.mkdir()
+		self.project.mkdir()
+
+		typedefs = self.home / ".lute" / "typedefs" / "1.0.0" / "std"
+		typedefs.mkdir(parents=True)
+		(typedefs / "fs.luau").write_text("return { exists = function(path: string): boolean return true end }\n", encoding="utf-8")
+		(self.project / "main.luau").write_text('local fs = require("@std/fs")\nlocal found = fs.exists("x")\nprint(found)\n', encoding="utf-8")
+
+		self.env = os.environ.copy()
+		self.env["HOME"] = str(self.home)
+		self.env["USERPROFILE"] = str(self.home)
+
+	def tearDown(self):
+		self.tools.cleanup()
+
+	def configure(self, value):
+		config = {"languageMode": "strict", "aliases": {"std": value}}
+		(self.project / ".luaurc").write_text(json.dumps(config), encoding="utf-8")
+
+	def analyze(self):
+		return run_cli("analyze", "main.luau", cwd=self.project, env=self.env)
+
+	def test_home_expansion(self):
+		values = ("~/.lute/typedefs/1.0.0/std", "$HOME/.lute/typedefs/1.0.0/std", "${HOME}/.lute/typedefs/1.0.0/std")
+
+		for value in values:
+			with self.subTest(value=value):
+				self.configure(value)
+				result = self.analyze()
+				self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+				self.assertIn("1 files, 0 errors, 0 warnings", result.stdout)
+
+	@unittest.skipIf(os.name == "nt", "home symlink requires elevated privileges")
+	def test_symlinked_home_resolves_to_real_path(self):
+		real_home = self.base / "real-home"
+		self.home.rename(real_home)
+		home_link = self.base / "home-link"
+		home_link.symlink_to(real_home, target_is_directory=True)
+		self.env["HOME"] = str(home_link)
+		self.env["USERPROFILE"] = str(home_link)
+		self.configure("~/.lute/typedefs/1.0.0/std")
+
+		module = real_home / ".lute" / "typedefs" / "1.0.0" / "std" / "fs.luau"
+		client = LspClient(self.project, env=self.env)
+
+		try:
+			uri, diagnostics = client.open("main.luau")
+			self.assertEqual(diagnostics, [])
+
+			links = client.request("textDocument/documentLink", {"textDocument": {"uri": uri}})
+			self.assertEqual(len(links), 1)
+			self.assertEqual(to_key(links[0]["target"]), to_key(module.as_uri()))
 		finally:
 			client.close()
 
