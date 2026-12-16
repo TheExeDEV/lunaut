@@ -56,7 +56,7 @@ class ConfigTests(unittest.TestCase):
 class HomeAliasTests(unittest.TestCase):
 	def setUp(self):
 		self.tools = tempfile.TemporaryDirectory()
-		self.base = pathlib.Path(self.tools.name)
+		self.base = pathlib.Path(self.tools.name).resolve()
 		self.home = self.base / "home"
 		self.project = self.base / "project"
 		self.home.mkdir()
